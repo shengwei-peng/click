@@ -34,6 +34,10 @@ Unreleased
 
 - Drop support for Python 3.10. {pr}`3920` {pr}`3921`
 
+- {meth}`Option.get_error_hint` includes the derived environment variable
+  name when `show_envvar=True` and `auto_envvar_prefix` is set on the context.
+  {issue}`3914`
+
 - Allow `flit_core` 4 as build backend. {pr}`3936`
 
 - Remove deprecated classes and functions: {pr}`3929`
