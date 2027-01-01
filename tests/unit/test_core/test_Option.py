@@ -311,3 +311,45 @@ def test_option_explicit_name_keeps_its_case(decl, expect):
         assert click.Option(["--x", decl]).name == decl
 
     assert decl.lower() == expect
+
+
+@pytest.mark.parametrize("envvar", [None, "", []])
+def test_get_error_hint_auto_envvar_prefix(envvar):
+    opt = click.Option(["--port"], envvar=envvar, show_envvar=True)
+    ctx = click.Context(click.Command("cli"), auto_envvar_prefix="MYAPP")
+    assert opt.get_error_hint(ctx) == "'--port' (env var: 'MYAPP_PORT')"
+
+
+def test_get_error_hint_auto_envvar_prefix_precedence_and_guards():
+    ctx = click.Context(click.Command("cli"), auto_envvar_prefix="MYAPP")
+
+    # Explicit envvar (string or sequence) takes precedence over auto_envvar_prefix.
+    opt_explicit = click.Option(["--port"], envvar="CUSTOM_PORT", show_envvar=True)
+    assert opt_explicit.get_error_hint(ctx) == "'--port' (env var: 'CUSTOM_PORT')"
+
+    opt_explicit_seq = click.Option(
+        ["--port"], envvar=["CUSTOM_A", "CUSTOM_B"], show_envvar=True
+    )
+    assert (
+        opt_explicit_seq.get_error_hint(ctx)
+        == "'--port' (env var: 'CUSTOM_A', 'CUSTOM_B')"
+    )
+
+    # allow_from_autoenv=False suppresses the derived env var.
+    opt_no_auto = click.Option(["--port"], show_envvar=True, allow_from_autoenv=False)
+    assert opt_no_auto.get_error_hint(ctx) == "'--port'"
+
+    # show_envvar=False omits the env var even when auto_envvar_prefix is set.
+    opt_hidden = click.Option(["--port"], show_envvar=False)
+    assert opt_hidden.get_error_hint(ctx) == "'--port'"
+
+    # ctx=None omits the auto-prefixed env var but still renders an explicit envvar.
+    opt_no_ctx = click.Option(["--port"], show_envvar=True)
+    assert opt_no_ctx.get_error_hint(None) == "'--port'"
+    assert opt_explicit.get_error_hint(None) == "'--port' (env var: 'CUSTOM_PORT')"
+
+    # A nameless option omits the auto-prefixed env var instead of using a bare prefix.
+    with pytest.warns(DeprecationWarning, match="not a valid Python identifier"):
+        opt_nameless = click.Option(["--0foo"], expose_value=False, show_envvar=True)
+    assert opt_nameless.name == ""
+    assert opt_nameless.get_error_hint(ctx) == "'--0foo'"
